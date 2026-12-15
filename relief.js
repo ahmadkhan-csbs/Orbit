@@ -20,7 +20,7 @@ const relief = (() => {
       im.src = url;
     });
     tiles.set(url, item);
-    if (tiles.size > 95) tiles.delete(tiles.keys().next().value);
+    if (tiles.size > 180) tiles.delete(tiles.keys().next().value);
     return item;
   }
   async function mosaic(layer, level, span, n, tw) {
@@ -62,9 +62,9 @@ const relief = (() => {
   async function render(cv, id, ticket) {
     let w = cv.width,
       h = cv.height,
-      n = 1392,
-      span = Math.ceil(Math.hypot(w, h) * 1.94),
-      zl = clamp(Math.round(Math.log2(n / span) + state.z + 1), 3, 14);
+      span = Math.ceil(Math.hypot(w * 1.34, h * 2.36)),
+      n = Math.min(2048, 2 * Math.ceil(span / 2)),
+      zl = clamp(Math.round(Math.log2(n / span) + state.z + 1), 3, IMAGE_LEVEL);
     let [tex, elev] = await Promise.all([
       mosaic(imagery, zl, span, n, 256),
       mosaic("https://tiles.mapterhorn.com/{z}/{x}/{y}.webp", Math.min(zl - 1, 12), span, n, 512),
@@ -104,7 +104,7 @@ const relief = (() => {
         let y = clamp(Math.round(base - (alt - z0) * sy * stretch * scale), 0, h - 1);
         const gradient =
           ((heights[p + 1] - heights[p - 1] + heights[p + n] - heights[p - n]) * q) / (2 * mpp);
-        const light = clamp(0.95 + gradient * 0.24, 0.64, 1.17) * a;
+        const light = clamp(0.93 + gradient * 0.27, 0.57, 1.01) * a;
         let r = tex[u] * light + fog * 156,
           g = tex[u + 1] * light + fog * 189,
           b = tex[u + 2] * light + fog * 224;

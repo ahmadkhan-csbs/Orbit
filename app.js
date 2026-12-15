@@ -7,6 +7,8 @@ const trips = [
   ["Venice", "Italy", 12.337, 45.435, 14.8, "venice", false],
 ];
 const popular = [
+  ["Dhawadanga", "India", 87.7461, 24.7319, 16.65],
+  ["Cambodia", "Southeast Asia", 106.35, 13.05, 6.8],
   ["India", "South Asia", 79.5, 22.2, 4.14],
   ["Gaya", "Bihar, India", 85.00385, 24.79686, 13.8],
   ["Salt Lake Sector V", "Kolkata, India", 88.433, 22.5717, 15.4],
@@ -57,16 +59,17 @@ function buildIndex() {
   index = [...trips, ...popular, ...gazetteer].map((p) => [p, norm(p[0]), norm(p[1])]);
 }
 buildIndex();
-function loadMapData(){
-fetch("assets/places.json")
-  .then((r) => r.json())
-  .then((a) => {
-    gazetteer = a;
-    buildIndex();
-    if (!$("results").hidden) search();
-  })
-  .catch(() => notify("Some place names could not load. Try coordinates."));
-loadBorders();}
+function loadMapData() {
+  fetch("assets/places.json")
+    .then((r) => r.json())
+    .then((a) => {
+      gazetteer = a;
+      buildIndex();
+      if (!$("results").hidden) search();
+    })
+    .catch(() => notify("Some place names could not load. Try coordinates."));
+  loadBorders();
+}
 function notify(msg, time = 3100) {
   clearTimeout(noticeTimer);
   $("notice").textContent = msg;
@@ -117,13 +120,13 @@ function project(x, y) {
   return [W() / 2 + (wrap(x - state.x) * world()) / 360, H() / 2 + (my(state.y) - my(y)) * radius()];
 }
 let boundaryData = null;
-function loadBorders(){
-fetch("assets/borders.json")
-  .then((r) => r.json())
-  .then((b) => {
-    boundaryData = b;
-  })
-  .catch(() => {});
+function loadBorders() {
+  fetch("assets/borders.json")
+    .then((r) => r.json())
+    .then((b) => {
+      boundaryData = b;
+    })
+    .catch(() => {});
 }
 function boundaries(ctx, w, h) {
   if (!boundaryData || !atlas.needsLabels() || atlas.street() || state.z < 3.45 || state.z >= 9.7)
@@ -241,8 +244,8 @@ function drawNames() {
   ctx.globalAlpha = 1;
 }
 function updateView(moving = false) {
- if(document.body.dataset.view!=="map")return;
-  state.z = clamp(state.z, homeZ(), 18.5);
+  if (document.body.dataset.view !== "map") return;
+  state.z = clamp(state.z, homeZ(), MAP_LIMIT);
   state.y = clamp(state.y, -84, 84);
   state.x = wrap(state.x);
   if (state.z < 6.6) {
@@ -277,7 +280,7 @@ function updateView(moving = false) {
   $("coords").textContent = fixed(state.y, "N", "S") + "  " + fixed(state.x, "E", "W");
   $("north").querySelector("svg").style.transform = "rotate(" + -state.bearing + "deg)";
   $("minus").disabled = z <= homeZ() + 0.001;
-  $("plus").disabled = z >= 18.49;
+  $("plus").disabled = z >= MAP_LIMIT - 0.001;
   $("tilt").setAttribute("aria-pressed", state.terrain);
   $("terrain").checked = state.terrain;
   $("streets").setAttribute("aria-pressed", atlas.street());
@@ -289,9 +292,7 @@ function updateView(moving = false) {
   if (key !== creditKey) {
     creditKey = key;
     $("mapCredit").innerHTML = key
-      ? (!atlas.street()
-          ? '<a href="https://cloudless.eox.at" target="_blank" rel="noopener">EOxCloudless 2025</a> · '
-          : "") +
+      ? '<a href="https://www.esri.com/" target="_blank" rel="noopener">Powered by Esri</a> · <a href="https://www.arcgis.com/home/item.html?id=10df2279f9684e4a9f6a7f08febac2a9" target="_blank" rel="noopener">Vantor, Earthstar Geographics, GIS User Community</a> · ' +
         (!atlas.flat()
           ? '<a href="https://openfreemap.org/" target="_blank" rel="noopener">OpenFreeMap</a> · <a href="https://openmaptiles.org/" target="_blank" rel="noopener">OpenMapTiles</a> · '
           : "") +
@@ -310,7 +311,7 @@ function fly(dest, duration = 1250, done) {
   interrupt();
   let a = { ...state },
     b = { ...state, ...dest };
-  b.z = clamp(b.z, homeZ(), 18.5);
+  b.z = clamp(b.z, homeZ(), MAP_LIMIT);
   const t0 = performance.now(),
     far = Math.hypot(wrap(b.x - a.x), b.y - a.y);
   const lift = far > 1 && Math.min(a.z, b.z) > 5.5 && duration > 800;
@@ -346,7 +347,7 @@ function choose(a) {
     (a[6] === true && !(a[5] === "manhattan" && globe.software())) ||
     /everest|himalayas|kilimanjaro|fuji|kangchenjunga/i.test(a[0]);
   state.terrain = tilted;
-  state.keepSatellite = false;
+
   if (tilted || a[5] === "maldives") state.streets = false;
   fly(
     { x: a[2], y: a[3], z: a[4], pitch: tilted ? 57 : 0, bearing: tilted ? -23 : 0 },
@@ -362,7 +363,7 @@ function home(done) {
 }
 function setLayer(on, move = true) {
   state.streets = on;
-  state.keepSatellite = !on && move;
+
   if (atlas.software() && on) {
     state.terrain = false;
     state.pitch = state.bearing = 0;
@@ -396,7 +397,7 @@ function screenPoint(x, y) {
 }
 function zoom(d, x = W() / 2, y = H() / 2, animated = false) {
   interrupt();
-  let z = clamp(state.z + d, homeZ(), 18.5),
+  let z = clamp(state.z + d, homeZ(), MAP_LIMIT),
     p = screenPoint(x, y),
     dest = { z };
   if (p && state.z > homeZ() - 0.1) {
@@ -602,7 +603,7 @@ document.addEventListener("pointerdown", (e) => {
   if (!e.target.closest("#searchBox,.popup,#dock")) closeMenus();
 });
 document.addEventListener("keydown", (e) => {
- if(document.body.dataset.view!=="map")return;
+  if (document.body.dataset.view !== "map") return;
   if (document.querySelector("dialog[open]")) return;
   if (e.key === "Escape") {
     closeMenus();
@@ -699,12 +700,13 @@ $("fsBtn").onclick = async () => {
   }
 };
 document.onfullscreenchange = () => {
-  $("fullSpace").innerHTML=$("fsBtn").innerHTML = "<i>" + icon(document.fullscreenElement ? "shrink" : "expand") + "</i>";
+  $("fullSpace").innerHTML = $("fsBtn").innerHTML =
+    "<i>" + icon(document.fullscreenElement ? "shrink" : "expand") + "</i>";
 };
 window.addEventListener("resize", () => {
   if (Math.abs(state.z - prevZ) < 0.1) state.z = homeZ();
   prevZ = homeZ();
-  if(document.body.dataset.view==="map")atlas.resize();
+  if (document.body.dataset.view === "map") atlas.resize();
   drawSpace();
   updateView();
 });
@@ -746,7 +748,7 @@ $("download").onclick = async () => {
     link.href = URL.createObjectURL(
       new Blob([fflate.zipSync(src, { level: 0 })], { type: "application/zip" }),
     );
-    link.download = "Orbit-Earth.zip";
+    link.download = "Orbit-Solar-System.zip";
     link.click();
     setTimeout(() => URL.revokeObjectURL(link.href), 40000);
     s.textContent = "Download source code";
@@ -756,14 +758,26 @@ $("download").onclick = async () => {
     b.disabled = false;
   }
 };
-let mapReady=false,initPending;
-function enableEarth(){
-  if(mapReady){atlas.resize();updateView();return;}
-  if(initPending)return;
-  $("loader").hidden=false;
-  if(!gazetteer.length)loadMapData();
-  initPending=globe.init().then(()=>{mapReady=true;updateView()}).catch(()=>{
-    $("loader").hidden=true;
-    notify("Earth images could not load. Open Earth map again to retry.");
-  }).finally(()=>initPending=null);
+let mapReady = false,
+  initPending;
+function enableEarth() {
+  if (mapReady) {
+    atlas.resize();
+    updateView();
+    return;
+  }
+  if (initPending) return initPending;
+  $("loader").hidden = false;
+  if (!gazetteer.length) loadMapData();
+  return (initPending = globe
+    .init()
+    .then(() => {
+      mapReady = true;
+      updateView();
+    })
+    .catch(() => {
+      $("loader").hidden = true;
+      notify("Earth images could not load. Open Earth map again to retry.");
+    })
+    .finally(() => (initPending = null)));
 }

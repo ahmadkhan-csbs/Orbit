@@ -21,55 +21,79 @@ async function localDetector() {
   await runtime;
   return makeDetector(document.baseURI);
 }
-function makeDetector(base){
-  return handPoseDetection.createDetector(
-    handPoseDetection.SupportedModels.MediaPipeHands,
-    {
-      runtime: "tfjs",
-      modelType: "lite",
-      maxHands: 2,
-      detectorModelUrl: new URL("vendor/detector/model.json", base).href,
-      landmarkModelUrl: new URL("vendor/landmark/model.json", base).href,
-    },
-  );
+function makeDetector(base) {
+  return handPoseDetection.createDetector(handPoseDetection.SupportedModels.MediaPipeHands, {
+    runtime: "tfjs",
+    modelType: "lite",
+    maxHands: 2,
+    detectorModelUrl: new URL("vendor/detector/model.json", base).href,
+    landmarkModelUrl: new URL("vendor/landmark/model.json", base).href,
+  });
 }
 // A worker may be unavailable on older devices or under a restrictive host policy.
 // Keep the same detector and frame-sizing path for the in-page fallback.
-async function backgroundDetector(){
- const thread=new Worker(new URL("hand-worker.js",document.baseURI));
- let pending=null,ended=false;
- function finish(problem,data){
-   if(!pending)return;
-   const {resolve,reject,timer}=pending;pending=null;clearTimeout(timer);
-   if(problem)reject(problem);else resolve(data);
- }
- thread.onerror=e=>{e.preventDefault();finish(Error('Detector worker failed'))};
- thread.onmessage=({data})=>finish(data.error?Error(data.error):null,data.result);
- function send(message,transfer=[],timeout=8000){
-  return new Promise((resolve,reject)=>{
-    if(ended||pending){reject(Error('Detector is busy'));return}
-    const timer=setTimeout(()=>finish(Error('Detector timed out')),timeout);
-    pending={resolve,reject,timer};
-    try{thread.postMessage(message,transfer)}catch(e){finish(e)}
-  });
- }
- function dispose(){ended=true;thread.terminate();finish(Error('Detector stopped'))}
- try{await send({type:'init'},[],22000)}catch(e){dispose();throw e}
- return {
-  reset(){},dispose,background:true,
-  estimateHands(input){
-    const {width,height}=input;
-    const pixels=input.getContext("2d").getImageData(0,0,width,height).data.buffer;
-    return send({width,height,pixels},[pixels]);
+async function backgroundDetector() {
+  const thread = new Worker(new URL("hand-worker.js", document.baseURI));
+  let pending = null,
+    ended = false;
+  function finish(problem, data) {
+    if (!pending) return;
+    const { resolve, reject, timer } = pending;
+    pending = null;
+    clearTimeout(timer);
+    if (problem) reject(problem);
+    else resolve(data);
   }
- };
+  thread.onerror = (e) => {
+    e.preventDefault();
+    finish(Error("Detector worker failed"));
+  };
+  thread.onmessage = ({ data }) => finish(data.error ? Error(data.error) : null, data.result);
+  function send(message, transfer = [], timeout = 8000) {
+    return new Promise((resolve, reject) => {
+      if (ended || pending) {
+        reject(Error("Detector is busy"));
+        return;
+      }
+      const timer = setTimeout(() => finish(Error("Detector timed out")), timeout);
+      pending = { resolve, reject, timer };
+      try {
+        thread.postMessage(message, transfer);
+      } catch (e) {
+        finish(e);
+      }
+    });
+  }
+  function dispose() {
+    ended = true;
+    thread.terminate();
+    finish(Error("Detector stopped"));
+  }
+  try {
+    await send({ type: "init" }, [], 22000);
+  } catch (e) {
+    dispose();
+    throw e;
+  }
+  return {
+    reset() {},
+    dispose,
+    background: true,
+    estimateHands(input) {
+      const { width, height } = input;
+      const pixels = input.getContext("2d").getImageData(0, 0, width, height).data.buffer;
+      return send({ width, height, pixels }, [pixels]);
+    },
+  };
 }
-async function makeTracker(){
- let worker;
- if(typeof Worker!=="undefined"){
-  try{worker=await backgroundDetector()}catch{}
- }
- if(!worker)worker=await localDetector();
+async function makeTracker() {
+  let worker;
+  if (typeof Worker !== "undefined") {
+    try {
+      worker = await backgroundDetector();
+    } catch {}
+  }
+  if (!worker) worker = await localDetector();
   // HandPose reads width/height, whereas getUserMedia populates videoWidth/
   // videoHeight. A CSS-sized <video> can have width === height === 0. Use a
   // persistent, unmirrored canvas with explicit pixel dimensions for inference.
@@ -82,7 +106,9 @@ async function makeTracker(){
     worker.dispose();
   }
   return {
-    get background(){return !!worker.background},
+    get background() {
+      return !!worker.background;
+    },
     async detectForVideo(frame) {
       const sw = frame.videoWidth ?? frame.width,
         sh = frame.videoHeight ?? frame.height;
@@ -99,14 +125,14 @@ async function makeTracker(){
       try {
         pixels.drawImage(frame, 0, 0, w, h);
         let predictions;
-        try{
-          predictions=await worker.estimateHands(input,{flipHorizontal:false});
-        }catch(error){
-          if(!worker.background||stopped)throw error;
+        try {
+          predictions = await worker.estimateHands(input, { flipHorizontal: false });
+        } catch (error) {
+          if (!worker.background || stopped) throw error;
           worker.dispose();
-          worker=await localDetector();
-          if(stopped)return {landmarks:[]};
-          predictions=await worker.estimateHands(input,{flipHorizontal:false});
+          worker = await localDetector();
+          if (stopped) return { landmarks: [] };
+          predictions = await worker.estimateHands(input, { flipHorizontal: false });
         }
         const landmarks = predictions
           .map(({ keypoints }) => keypoints.map((p) => ({ x: p.x / w, y: p.y / h })))

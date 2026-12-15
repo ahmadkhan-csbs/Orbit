@@ -18,7 +18,7 @@
     <link rel="preload" as="font" href="assets/manrope.woff2" type="font/woff2" crossorigin />
     <link rel="preload" as="image" href="assets/planets/saturn.jpg" />
     <link rel="stylesheet" href="vendor/maplibre.css" />
-    <link rel="stylesheet" href="style.css?v=3" /><link rel="stylesheet" href="solar.css"/>
+    <link rel="stylesheet" href="style.css?v=5" /><link rel="stylesheet" href="solar.css"/>
   </head>
   <body data-view="planet">
     <main aria-label="Interactive solar system">
@@ -175,7 +175,7 @@
         </div>
         <div id="trips"></div>
         <div class="small">
-          Imagery © <a href="https://cloudless.eox.at" target="_blank" rel="noopener">EOxCloudless</a> ·
+          Previews © <a href="https://cloudless.eox.at" target="_blank" rel="noopener">EOxCloudless</a> ·
           Copernicus Sentinel 2025
         </div>
       </div>
@@ -192,7 +192,7 @@
         <label>Clouds in space<input type="checkbox" id="clouds" checked /></label>
         <label>3D terrain & buildings<input type="checkbox" id="terrain" /></label>
         <p class="small">
-          Zoom in for streets and buildings. In 3D, right-drag to tilt and turn the map.
+          Streets shows roads over aerial photos. Image detail varies by location. Right-drag in 3D to change the angle.
         </p>
       </div>
       <section id="preview" class="glass" hidden>
@@ -281,7 +281,8 @@
           NASA Blue Marble via three-globe. Lighting and clouds are illustrative.
         </p>
         <p>
-          <a href="https://cloudless.eox.at">EOxCloudless</a> by EOX IT Services GmbH (Contains modified
+          <a href="https://www.arcgis.com/home/item.html?id=10df2279f9684e4a9f6a7f08febac2a9">World Imagery</a> by Esri, Vantor, Earthstar Geographics, and the GIS User Community. Image dates and resolution vary.
+          Destination previews from <a href="https://cloudless.eox.at">EOxCloudless</a> by EOX IT Services GmbH (Contains modified
           Copernicus Sentinel data 2025) ·
           <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a>. For personal,
           noncommercial exploration. Images are mosaics, not a live feed.
@@ -307,10 +308,10 @@
     </dialog>
     <script src="icons.js?v=3"></script>
     <script src="globe.js?v=3"></script>
-    <script src="relief.js"></script>
-    <script src="atlas.js"></script>
+    <script src="relief.js?v=5"></script>
+    <script src="atlas.js?v=5"></script>
     <script src="tracker.js?v=4"></script>
-    <script src="orbits.js"></script><script src="planet-renderer.js"></script><script src="instruments.js"></script><script src="air-controls.js"></script><script src="hands.js?v=3"></script>
-    <script src="app.js?v=3"></script><script src="solar.js"></script>
+    <script src="orbits.js"></script><script src="planet-renderer.js"></script><script src="instruments.js"></script><script src="air-controls.js"></script><script src="hands.js?v=5"></script>
+    <script src="app.js?v=5"></script><script src="solar.js?v=5"></script>
   </body>
 </html>

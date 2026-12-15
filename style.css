@@ -962,3 +962,12 @@ dialog p {
     transition: none !important;
   }
 }
+/* Reserve the full line height of wrapped map credits on narrow displays. */
+@media (max-width: 970px) {
+ body[data-view="map"]:has(#mapCredit:not(:empty)) { --bottom: max(46px,env(safe-area-inset-bottom)); }
+ #mapCredit {font-size: .67rem; line-height: 1.22;}
+}
+@media (max-width: 490px) {
+ body[data-view="map"]:has(#mapCredit:not(:empty)) { --bottom: max(62px,env(safe-area-inset-bottom)); }
+ #credits {padding-inline:6px;}
+}

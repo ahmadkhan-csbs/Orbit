@@ -1,5 +1,13 @@
 // Real satellite mosaics with vector roads, mountain names, borders and height data.
-const imagery = "https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2025_3857/default/g/{z}/{y}/{x}.jpg";
+// The world is 512px wide at z0. Each imagery tile is 256px, so map z17
+// already uses source z18. Avoid stretching a single tile across many screens.
+const IMAGE_LEVEL = 18;
+const MAP_LIMIT = IMAGE_LEVEL - 1;
+const imagery =
+  "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}?blankTile=false";
+function imageURL(level, x, y) {
+  return imagery.replace("{z}", level).replace("{y}", y).replace("{x}", x);
+}
 const roadTiles = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
 const script = (src) =>
   new Promise((resolve, reject) => {
@@ -19,20 +27,46 @@ function baseMapStyle() {
       id: "photo",
       type: "raster",
       source: "eo",
-      paint: { "raster-fade-duration": 240, "raster-saturation": 0.08 },
+      paint: {
+        "raster-fade-duration": 135,
+        "raster-brightness-max": 0.96,
+        "raster-resampling": "linear",
+      },
     },
   ];
+  // Directional relief keeps snowy slopes legible where photos are almost white.
+  layers.push({
+    id: "slope",
+    type: "hillshade",
+    source: "dem",
+    minzoom: 7.5,
+    layout: { visibility: "none" },
+    paint: {
+      "hillshade-exaggeration": 0.32,
+      "hillshade-shadow-color": "#152a45",
+      "hillshade-highlight-color": "rgba(240,246,255,0.08)",
+      "hillshade-accent-color": "#23374c",
+    },
+  });
   const add = (id, sl, type, paint, minzoom = 0, filter, layout = {}, maxzoom = 23) => {
     if (id.startsWith("street_") || id === "blocks") layout.visibility = "none";
     let spec = { id, "source-layer": sl, source: "vector", type, minzoom, maxzoom, layout, paint };
     if (filter) spec.filter = filter;
     layers.push(spec);
   };
-  const fill = (id, sl, color, f) => add("street_" + id, sl, "fill", { "fill-color": color }, 0, f);
+  const fill = (id, sl, color, f) =>
+    add(
+      "street_" + id,
+      sl,
+      "fill",
+      { "fill-color": color, "fill-opacity": zoom(8, 0.46, 15, 0.23) },
+      0,
+      f,
+    );
   layers.push({
     id: "street_base",
     type: "background",
-    paint: { "background-color": "#e9e8e2" },
+    paint: { "background-color": "#edf3f8", "background-opacity": 0.29 },
     layout: { visibility: "none" },
   });
   fill("grass", "landcover", "#bcdbae", is("wood", "grass", "farmland"));
@@ -56,14 +90,14 @@ function baseMapStyle() {
     "sat_water",
     "water",
     "fill",
-    { "fill-color": "#104362", "fill-opacity": zoom(11, 0, 15, 0.74) },
+    { "fill-color": "#104362", "fill-opacity": zoom(11, 0, 15, 0.09) },
     11,
   );
   add(
     "sat_park",
     "landuse",
     "fill",
-    { "fill-color": "#437e50", "fill-opacity": 0.45 },
+    { "fill-color": "#437e50", "fill-opacity": 0.07 },
     13,
     is("grass", "recreation_ground", "pitch", "village_green", "garden"),
   );
@@ -71,7 +105,7 @@ function baseMapStyle() {
     "sat_cover",
     "landcover",
     "fill",
-    { "fill-color": "#37734d", "fill-opacity": 0.4 },
+    { "fill-color": "#37734d", "fill-opacity": 0.06 },
     13,
     is("wood", "grass"),
   );
@@ -82,7 +116,7 @@ function baseMapStyle() {
     {
       "fill-color": "#c6cbd2",
       "fill-outline-color": "#878e93",
-      "fill-opacity": zoom(13, 0.08, 16, 0.75, 19, 0.92),
+      "fill-opacity": zoom(13, 0, 16, 0.12, 19, 0.18),
     },
     13,
   );
@@ -112,7 +146,11 @@ function baseMapStyle() {
       id,
       "transportation",
       "line",
-      { "line-color": col, "line-width": width, "line-opacity": zoom(6, 0.19, 9, 0.4, 14, 0.93, 17, 1) },
+      {
+        "line-color": col,
+        "line-width": width,
+        "line-opacity": zoom(6, 0.19, 9, 0.4, 14, 0.77, 17, 0.62),
+      },
       z,
       f,
       { ...layout },
@@ -186,12 +224,12 @@ function baseMapStyle() {
       max,
     );
   };
-  txt("poi", "poi", 15.8, 22, 12, ["has", "name"]);
+  txt("poi", "poi", 14.7, 22, 12, ["has", "name"]);
   txt("streetname", "transportation_name", 12, 22, zoom(12, 11, 17, 14), ["has", "name"], false, true);
   txt("peak", "mountain_peak", 9, 18, 13, ["has", "name"], true);
   txt("water", "water_name", 2, 17, zoom(3, 12, 8, 16), ["==", ["geometry-type"], "Point"]);
-  txt("local", "place", 12, 19, 13, is("neighbourhood", "suburb", "hamlet", "quarter"));
-  txt("town", "place", 8, 16, 14, is("town", "village"));
+  txt("local", "place", 10.5, 19, 13, is("neighbourhood", "suburb", "hamlet", "quarter"));
+  txt("town", "place", 7, 19, 14, is("town", "village"));
   txt("city", "place", 4, 15, zoom(4, 12, 10, 17, 14, 20), is("city"), true);
   txt("state", "place", 4.7, 10, zoom(5, 13, 9, 18), is("state", "province"), true);
   txt("country", "place", 1, 7.5, zoom(3, 13, 6, 19), is("country"), true);
@@ -199,7 +237,7 @@ function baseMapStyle() {
     version: 8,
     glyphs: "https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf",
     sources: {
-      eo: { type: "raster", tiles: [imagery], tileSize: 256, maxzoom: 14 },
+      eo: { type: "raster", tiles: [imagery], tileSize: 256, maxzoom: IMAGE_LEVEL },
       vector: { type: "vector", url: "https://tiles.openfreemap.org/planet" },
       dem: {
         type: "raster-dem",
@@ -231,11 +269,7 @@ const atlas = (() => {
     cv = $("flat"),
     ctx = cv.getContext("2d");
   function street() {
-    return (
-      state.streets ||
-      photoFailed ||
-      ((software || vectorFailed) && !state.terrain && state.z >= 13.6 && !state.keepSatellite)
-    );
+    return state.streets || photoFailed;
   }
   function fallback(reason) {
     software = true;
@@ -270,7 +304,7 @@ const atlas = (() => {
         interactive: false,
         maxPitch: 69,
         minZoom: 0,
-        maxZoom: 19,
+        maxZoom: MAP_LIMIT,
         renderWorldCopies: true,
         fadeDuration: 160,
         maxTileCacheSize: 140,
@@ -288,7 +322,7 @@ const atlas = (() => {
       });
       m.on("idle", () => {
         if (loaded && state.z > 3) {
-          if (!photoFailed && m.isSourceLoaded("eo") && !street()) readyPhoto = true;
+          if (!photoFailed && m.isSourceLoaded("eo")) readyPhoto = true;
           if (!vectorFailed && m.isSourceLoaded("vector")) readyRoad = true;
           refreshOpacity();
           drawNames();
@@ -309,10 +343,10 @@ const atlas = (() => {
           !vectorFailed
         ) {
           vectorFailed = true;
-          notify("Vector map unavailable. Using backup street tiles.");
+          notify("Some labels are unavailable. Streets has a backup map.");
           updateView();
         }
-        if (e.sourceId === "eo" && !readyPhoto && !photoFailed) {
+        if (e.sourceId === "eo" && !readyPhoto && !photoFailed && e.error?.status !== 404) {
           photoFailed = true;
           notify("Imagery unavailable. Showing streets.");
           updateView();
@@ -335,7 +369,13 @@ const atlas = (() => {
     paintMode = mode;
     for (let l of style.layers) {
       let visible = true;
-      if (l.id === "photo" || l.id.startsWith("sat_")) visible = !street();
+      if (l.id === "photo") visible = !photoFailed;
+      if (l.id.startsWith("sat_")) visible = !street();
+      if (l.id === "slope") visible = terrain;
+      if (l.id === "building")
+        m.setPaintProperty(l.id, "fill-opacity", street() ? 0.72 : l.paint["fill-opacity"]);
+      if (["paths", "minor", "main", "freeway"].includes(l.id))
+        m.setPaintProperty(l.id, "line-opacity", street() ? 1 : l.paint["line-opacity"]);
       if (l.id.startsWith("street_")) visible = street();
       if (l.type === "symbol" || l.id.startsWith("border")) visible = state.labels;
       if (l.id === "blocks") visible = terrain;
@@ -378,7 +418,7 @@ const atlas = (() => {
     }
   }
   function useCanvas() {
-    return software || (vectorFailed && street());
+    return software || photoFailed || (vectorFailed && street());
   }
   let flatOK = false,
     requested = 0,
@@ -388,7 +428,7 @@ const atlas = (() => {
     flatBasis = { x: state.x, y: state.y, z: state.z };
     const w = W(),
       h = H(),
-      z = clamp(Math.round(state.z + 1), 1, street() ? 19 : 14),
+      z = clamp(Math.round(state.z + 1), 1, IMAGE_LEVEL),
       n = 2 ** z,
       tile = world() / n;
     if (cv.width !== w || cv.height !== h) {
@@ -405,53 +445,77 @@ const atlas = (() => {
       right = Math.floor(cx + w / 2 / tile),
       top = Math.max(0, Math.floor(cy - h / 2 / tile)),
       bottom = Math.min(n - 1, Math.floor(cy + h / 2 / tile));
-    const url = street() ? roadTiles : imagery;
     let count = 0;
+    const showStreets = street();
+    // Compose street labels over the same scene even without WebGL. Never
+    // substitute a nearly empty road map just because the user zoomed in.
+    function tileImage(url) {
+      let img = cache.get(url);
+      if (!img) {
+        img = new Image();
+        const redraw = () => {
+          if (!requested)
+            requested = requestAnimationFrame(() => {
+              requested = 0;
+              if (
+                state.z >= 3 &&
+                useCanvas() &&
+                !(state.terrain && state.pitch > 1 && state.z >= 7.5 && !street()) &&
+                !pointers.size
+              ) {
+                drawFlat();
+                refreshOpacity();
+              }
+            });
+        };
+        img.onload = img.onerror = redraw;
+        img.src = url;
+      } else cache.delete(url);
+      cache.set(url, img);
+      return img;
+    }
+    // Allow enough room for both layers of a large viewport without refetch loops.
+    const capacity = Math.max(145, (right - left + 1) * (bottom - top + 1) * 3);
+    const valid = (im) => im?.complete && im.naturalWidth;
     for (let j = top; j <= bottom; j++)
       for (let i = left; i <= right; i++) {
-        const key = url
-          .replace("{z}", z)
-          .replace("{x}", ((i % n) + n) % n)
-          .replace("{y}", j);
-        let im = cache.get(key);
-        if (!im) {
-          im = new Image();
-          im.onload = () => {
-            if (!requested)
-              requested = requestAnimationFrame(() => {
-                requested = 0;
-                if (state.z >= 3 && useCanvas()) {
-                  drawFlat();
-                  refreshOpacity();
-                }
-              });
-          };
-          im.onerror = () => {
-            if (state.z >= 3 && useCanvas() && !state.terrain && Math.abs(state.z + 1 - z) < 0.9)
-              notify("Some map tiles did not load. Check your connection.");
-          };
-          cache.set(key, im);
-          im.src = key;
-          if (cache.size > 145) cache.delete(cache.keys().next().value);
+        const x = ((i % n) + n) % n,
+          px = Math.round(w / 2 + (i - cx) * tile),
+          py = Math.round(h / 2 + (j - cy) * tile);
+        const tw = Math.round(w / 2 + (i + 1 - cx) * tile) - px,
+          th = Math.round(h / 2 + (j + 1 - cy) * tile) - py;
+        let picture = photoFailed ? null : tileImage(imageURL(z, x, j));
+        let factor = 1;
+        // Request a parent only when the provider reports a missing tile.
+        for (let dz = 1; picture?.complete && !valid(picture) && dz <= 3 && z > dz; dz++) {
+          factor = 2 ** dz;
+          picture = tileImage(imageURL(z - dz, Math.floor(x / factor), Math.floor(j / factor)));
         }
-        if (im.complete && im.naturalWidth) {
-          if (!count) ctx.clearRect(0, 0, w, h);
-          count++;
-          ctx.drawImage(
-            im,
-            Math.round(w / 2 + (i - cx) * tile),
-            Math.round(h / 2 + (j - cy) * tile),
-            Math.ceil(tile) + 0.4,
-            Math.ceil(tile) + 0.4,
-          );
+        const roads =
+          showStreets || (picture?.complete && !valid(picture))
+            ? tileImage(roadTiles.replace("{z}", z).replace("{x}", x).replace("{y}", j))
+            : null;
+        if (!valid(picture) && !valid(roads)) continue;
+        if (!count++) ctx.clearRect(0, 0, w, h);
+        if (valid(picture)) {
+          const size = picture.naturalWidth / factor;
+          ctx.drawImage(picture, (x % factor) * size, (j % factor) * size, size, size, px, py, tw, th);
+        }
+        if (valid(roads)) {
+          ctx.globalAlpha = valid(picture) ? 0.62 : 1;
+          ctx.drawImage(roads, px, py, tw, th);
+          ctx.globalAlpha = 1;
         }
       }
+    while (cache.size > capacity) cache.delete(cache.keys().next().value);
     flatOK = count > 0;
+    if (!count && [...cache.values()].every((im) => im.complete))
+      notify("Map tiles unavailable. Check your connection.");
   }
   function refreshOpacity() {
     const flat = useCanvas(),
       a = smooth(3.22, 4.06, state.z);
-    let ready = flat ? flatOK : street() ? readyRoad : readyPhoto;
+    let ready = flat ? flatOK : readyPhoto;
     if (a && ready && $("busy").hidden === false && $("busy").textContent !== "Building terrain…")
       $("busy").hidden = true;
     const show = a * (ready ? 1 : 0);
@@ -468,8 +532,7 @@ const atlas = (() => {
     const z = state.z;
     if (z >= 2.75 || z > homeZ() + 0.55) start();
     if (z < 7.5 || !state.terrain || street()) relief.stop();
-    if (z < 4.1 || (!(useCanvas() ? flatOK : street() ? readyRoad : readyPhoto) && z <= 6))
-      globe.paint(moving);
+    if (z < 4.1 || (!(useCanvas() ? flatOK : readyPhoto) && z <= 6)) globe.paint(moving);
     if (z >= 3 && loaded) {
       if (useCanvas()) {
         if (!moving) {
