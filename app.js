@@ -57,6 +57,7 @@ function buildIndex() {
   index = [...trips, ...popular, ...gazetteer].map((p) => [p, norm(p[0]), norm(p[1])]);
 }
 buildIndex();
+function loadMapData(){
 fetch("assets/places.json")
   .then((r) => r.json())
   .then((a) => {
@@ -65,6 +66,7 @@ fetch("assets/places.json")
     if (!$("results").hidden) search();
   })
   .catch(() => notify("Some place names could not load. Try coordinates."));
+loadBorders();}
 function notify(msg, time = 3100) {
   clearTimeout(noticeTimer);
   $("notice").textContent = msg;
@@ -115,12 +117,14 @@ function project(x, y) {
   return [W() / 2 + (wrap(x - state.x) * world()) / 360, H() / 2 + (my(state.y) - my(y)) * radius()];
 }
 let boundaryData = null;
+function loadBorders(){
 fetch("assets/borders.json")
   .then((r) => r.json())
   .then((b) => {
     boundaryData = b;
   })
   .catch(() => {});
+}
 function boundaries(ctx, w, h) {
   if (!boundaryData || !atlas.needsLabels() || atlas.street() || state.z < 3.45 || state.z >= 9.7)
     return;
@@ -237,6 +241,7 @@ function drawNames() {
   ctx.globalAlpha = 1;
 }
 function updateView(moving = false) {
+ if(document.body.dataset.view!=="map")return;
   state.z = clamp(state.z, homeZ(), 18.5);
   state.y = clamp(state.y, -84, 84);
   state.x = wrap(state.x);
@@ -597,6 +602,7 @@ document.addEventListener("pointerdown", (e) => {
   if (!e.target.closest("#searchBox,.popup,#dock")) closeMenus();
 });
 document.addEventListener("keydown", (e) => {
+ if(document.body.dataset.view!=="map")return;
   if (document.querySelector("dialog[open]")) return;
   if (e.key === "Escape") {
     closeMenus();
@@ -693,12 +699,12 @@ $("fsBtn").onclick = async () => {
   }
 };
 document.onfullscreenchange = () => {
-  $("fsBtn").innerHTML = "<i>" + icon(document.fullscreenElement ? "shrink" : "expand") + "</i>";
+  $("fullSpace").innerHTML=$("fsBtn").innerHTML = "<i>" + icon(document.fullscreenElement ? "shrink" : "expand") + "</i>";
 };
 window.addEventListener("resize", () => {
   if (Math.abs(state.z - prevZ) < 0.1) state.z = homeZ();
   prevZ = homeZ();
-  atlas.resize();
+  if(document.body.dataset.view==="map")atlas.resize();
   drawSpace();
   updateView();
 });
@@ -750,11 +756,14 @@ $("download").onclick = async () => {
     b.disabled = false;
   }
 };
-globe
-  .init()
-  .then(() => updateView())
-  .catch((e) => {
-    console.error(e);
-    $("loader").textContent = "Earth could not load. Refresh to try again.";
-  });
-updateView();
+let mapReady=false,initPending;
+function enableEarth(){
+  if(mapReady){atlas.resize();updateView();return;}
+  if(initPending)return;
+  $("loader").hidden=false;
+  if(!gazetteer.length)loadMapData();
+  initPending=globe.init().then(()=>{mapReady=true;updateView()}).catch(()=>{
+    $("loader").hidden=true;
+    notify("Earth images could not load. Open Earth map again to retry.");
+  }).finally(()=>initPending=null);
+}

@@ -163,3 +163,63 @@ checkCamera().catch((err) => {
   console.error(err);
   process.exitCode = 1;
 });
+
+function checkPlanets(){
+ const files=json("files.json"), planets=json("assets/planet-facts.json");
+ const model=vm.runInNewContext(read("orbits.js").toString()+"\nephemeris");
+ assert.deepEqual(planets.map(p=>p.name),["Mercury","Venus","Earth","Mars","Jupiter","Saturn","Uranus","Neptune"]);
+ const intervals=[[.29,.48],[.71,.74],[.98,1.02],[1.37,1.68],[4.9,5.5],[8.9,10.2],[18,20.3],[29.6,30.6]];
+ for(const [i,p] of planets.entries()){
+   assert(files.includes(i===2?"assets/surface.jpg":"assets/planets/"+p.name.toLowerCase()+".jpg"));
+   for(const field of ["name","day","diameter","intro","formation","interior","air","weather","water","life","moons","rings","missions","temperature","feature","tilt","gravity","year","kind","au"])
+     assert(p[field]&&typeof p[field]==="string",p.name+" "+field);
+   assert(p.sources.length>=2 &&p.sources.every(u=>new URL(u).protocol==="https:"));
+   for(let year=2000;year<=2050;year+=5){
+    const t=Date.UTC(year,0,1);
+    const {solar,earth,speed,light,angle}=model.read(i,t), au=solar/149597870.7;
+    assert(au>=intervals[i][0]&&au<=intervals[i][1]);
+    assert(i===2?earth===0:earth>0);
+    assert(Number.isFinite(angle)&&speed>4&&speed<62&&light>130);
+   }
+ }
+ for(const name of ["rings.png","venus-surface.jpg"])assert(files.includes("assets/planets/"+name));
+ console.log("PASS all eight profiles, textures and JPL model checks");
+}
+function checkHandsFree(){
+ let now=1000,clicks=0,step=0,turn=0,zoom=0;
+ const cursor={style:{setProperty(){}},hidden:true},node={classList:{add(){},remove(){}},getAttribute:()=>"Details",click:()=>clicks++,closest:s=>s.startsWith("button")?node:null};
+ const ctx={
+  W:()=>1280,H:()=>720,clamp:(x,a,b)=>Math.max(a,Math.min(b,x)),interrupt(){},
+  solar:{step:d=>step+=d,turn:x=>turn+=x,magnify:z=>zoom+=z,zoom:()=>zoom,view:()=>"planet"},
+  $:key=>key==="finger"?cursor:{addEventListener(){}},
+  document:{body:{append(){}},querySelector:()=>null,elementFromPoint:()=>node}
+ };
+ vm.runInNewContext(read("air-controls.js").toString()+"\n"+read("hands.js").toString()+"\nthis.air=airControls",ctx);
+ function pose(x,n){
+   const hand=Array.from({length:21},()=>({x,y:.62}));
+   hand[0].y=.8;
+   for(let i=0;i<4;i++){
+    hand[6+4*i].y=.5;hand[8+4*i].y=i<n?.32:.59;
+   }
+   return hand;
+ }
+ const sample=(...hands)=>{now+=80;if(!ctx.air.input(hands,now))ctx.motion(hands,now)};
+ for(let k=0;k<16;k++)sample(pose(.55,1));
+ assert.equal(clicks,1);
+ sample();assert(cursor.hidden);
+ for(let k=0;k<12;k++)sample(pose(.7-k*.034,2));
+ assert.equal(step,1);
+ sample(pose(.5,0));
+ for(let k=0;k<12;k++)sample(pose(.3+k*.034,2));
+ assert.equal(step,0);
+ sample();for(let k=0;k<15;k++)sample(pose(.7-k*.014,4));
+ assert(turn>100);
+ for(let k=0;k<15;k++)sample(pose(.4-k*.01,4),pose(.6+k*.01,4));
+ const high=zoom;assert(high>1);
+ for(let k=0;k<15;k++)sample(pose(.26+k*.01,4),pose(.74-k*.01,4));
+ assert(zoom<high-.8);
+ assert.equal(clicks,1);
+ console.log("PASS planet rotation, two-hand zoom, dwell selection, V swipes and one-shot lockout");
+}
+checkPlanets();
+checkHandsFree();

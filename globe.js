@@ -66,12 +66,12 @@ function drawSpace() {
     a.fillStyle = p;
     a.fillRect(x - r, y - r, r * 2, r * 2);
   };
-  for (let i = 0; i < 420; i++) {
+  for (let i = 0; i < 275; i++) {
     let x = rnd() * w,
       y = h * 0.93 - (0.87 * h * x) / w + (rnd() + rnd() + rnd() - 1.5) * h * 0.34;
-    spot(x, y, 30 + rnd() * 160, i % 5 ? "rgba(48,87,164,.036)" : "rgba(115,94,164,.045)");
+    spot(x, y, 30 + rnd() * 160, i % 5 ? "rgba(57,98,156,.030)" : "rgba(86,115,139,.032)");
   }
-  for (let i = 0; i < (w * h) / 185; i++) {
+  for (let i = 0; i < (w * h) / 275; i++) {
     let x = rnd() * w,
       y = rnd() * h;
     if (i % 3 === 0) y = h * 0.93 - (0.87 * h * x) / w + (rnd() + rnd() + rnd() - 1.5) * h * 0.34;
@@ -277,7 +277,6 @@ const globe = (() => {
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
   async function init() {
-    drawSpace();
     images = await Promise.all(
       ["surface", "clouds", "lights"].map((n) => {
         const im = new Image();

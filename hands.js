@@ -5,6 +5,8 @@ let stream = null,
   cameraFrame = 0,
   previous = null;
 function stopHands() {
+  airControls.reset();
+  document.body.classList.remove("tracking");
   cameraRun++;
   cancelAnimationFrame(cameraFrame);
   if (stream) for (let track of stream.getTracks()) track.stop();
@@ -40,6 +42,8 @@ function handStatus(title, hint) {
   if (detail.textContent !== hint) detail.textContent = hint;
 }
 function motion(landmarks, now) {
+  const space=typeof solar!=="undefined"&&solar.view()!=="map";
+  const zoomLevel=()=>space?solar.zoom():state.z;
   const hands = landmarks.map(palm),
     mode = hands.length && hands.every((h) => h.open) ? Math.min(hands.length, 2) : 0;
   if (!mode) {
@@ -48,20 +52,21 @@ function motion(landmarks, now) {
     previous = null;
     return;
   }
-  if (mode === 1) handStatus("Move active", "Move your palm to drag the map.");
+  if (mode === 1) handStatus("Move active", space?"Point to select · V swipe to switch":"Move your palm to drag the map.");
   else handStatus("Zoom active", "Spread to zoom in. Bring hands closer to zoom out.");
   const raw = mode === 2 ? { x: dist(hands[0], hands[1]), y: 0 } : hands[0];
   const start = () => ({
     mode,
+    space,
     now,
     x: raw.x,
     y: raw.y,
     anchor: raw.x,
-    baseZ: state.z,
+    baseZ: zoomLevel(),
     appliedX: raw.x,
     appliedY: raw.y,
   });
-  if (!previous || previous.mode !== mode || now - previous.now > 1100) {
+  if (!previous || previous.mode !== mode || previous.space !== space || now - previous.now > 1100) {
     previous = start();
     return;
   }
@@ -77,16 +82,21 @@ function motion(landmarks, now) {
   p.x += (raw.x - p.x) * alpha;
   p.y += (raw.y - p.y) * alpha;
   if (mode === 2) {
-    const target = clamp(p.baseZ + (p.x - p.anchor) * 20, homeZ(), 18.5);
-    const dz = target - state.z;
-    if (Math.abs(dz) > 0.09) zoom(clamp(dz * 0.54, -0.6, 0.6));
+    if(space){
+      const delta=p.x-p.appliedX;
+      if(Math.abs(delta)>.008){solar.magnify(clamp(delta*5.8,-.4,.4));p.appliedX=p.x;}
+    }else{
+      const target = clamp(p.baseZ + (p.x - p.anchor) * 20, homeZ(), 18.5);
+      const dz = target - state.z;
+      if (Math.abs(dz) > 0.09) zoom(clamp(dz * 0.54, -0.6, 0.6));
+    }
   } else {
     const dx = p.x - p.appliedX,
       dy = p.y - p.appliedY;
     // Keep sub-threshold motion until it adds up, so slow pans still register.
     if (Math.hypot(dx, dy) < 0.006) return;
     interrupt();
-    pan(dx * W() * 1.32, dy * H() * 1.32);
+    if(space) solar.turn(dx*W()*.95,dy*H()*.95);else pan(dx * W() * 1.32, dy * H() * 1.32);
     p.appliedX = p.x;
     p.appliedY = p.y;
   }
@@ -155,13 +165,13 @@ async function startHands() {
     $("handBtn").setAttribute("aria-label", "Stop camera");
     $("handBtn").title = "Stop camera";
     handStatus("Looking for hands", "Show your palm to the camera.");
-    $("preview").hidden = false;
+    $("preview").hidden = false;document.body.classList.add("tracking");
     $("hands").close();
     $("camNote").textContent = "Frames stay on this device. Click × on the preview to stop.";
     live.getVideoTracks()[0].onended = () => {
       if (token === cameraRun) stopHands();
     };
-    let last = -Infinity,
+    let frameInterval=45,last = -Infinity,
       previousFrame = -1;
     async function tick(now) {
       if (cameraRun !== token) return;
@@ -169,7 +179,7 @@ async function startHands() {
         video.readyState >= 2 &&
         video.videoWidth &&
         video.videoHeight &&
-        now - last >= 45 &&
+        now - last >= frameInterval &&
         (previousFrame !== video.currentTime || now - last > 230)
       ) {
         try {
@@ -177,14 +187,20 @@ async function startHands() {
           last = now;
           const width = video.videoWidth,
             height = video.videoHeight;
+          const startAt=performance.now();
           const result = await detector.detectForVideo(video);
+          // Leave time for the globe to paint on slower CPUs. Never queue a second inference.
+          frameInterval=clamp((performance.now()-startAt)*1.35,45,170);
           if (token !== cameraRun) return;
           if ($("bones").width !== width || $("bones").height !== height) {
             $("bones").width = width;
             $("bones").height = height;
           }
           drawHands(result.landmarks);
-          if (
+          if(airControls.input(result.landmarks,now)){
+            previous=null;
+          }else if (
+            !solar.busy() &&
             !document.querySelector("dialog[open]") &&
             $("results").hidden &&
             $("layers").hidden &&

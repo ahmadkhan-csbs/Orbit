@@ -7,23 +7,58 @@
       content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover"
     />
     <meta name="theme-color" content="#03060c" />
-    <title>Orbit • Earth Explorer by Ahmad Khan</title>
+    <title>Orbit • Solar System by Ahmad Khan</title>
     <meta name="author" content="Ahmad Khan" />
     <meta
       name="description"
-      content="Explore Earth from orbit to street level with a webcam, mouse or touch. A 3D geography project by Ahmad Khan."
+      content="Explore all eight planets in 3D, navigate with your hands and zoom into Earth’s cities. Created by Ahmad Khan."
     />
     <link rel="author" href="https://github.com/ahmadkhan-csbs" />
     <link rel="icon" href="icon.svg" />
     <link rel="preload" as="font" href="assets/manrope.woff2" type="font/woff2" crossorigin />
-    <link rel="preload" as="image" href="assets/surface.jpg" />
+    <link rel="preload" as="image" href="assets/planets/saturn.jpg" />
     <link rel="stylesheet" href="vendor/maplibre.css" />
-    <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="style.css?v=3" /><link rel="stylesheet" href="solar.css"/>
   </head>
-  <body>
-    <main aria-label="Interactive Earth">
+  <body data-view="planet">
+    <main aria-label="Interactive solar system">
       <canvas id="stars"></canvas>
-      <div id="glow"></div>
+      <div id="spaceView">
+<div id="stage">
+<div id="aura"></div><canvas id="world" tabindex="0" role="application" aria-label="3D planet. Drag to rotate and scroll to zoom."></canvas>
+</div>
+<section id="planetIntro" aria-live="polite">
+<div class="eyebrow" id="classification"></div>
+<h1 id="planetName"></h1>
+<p id="teaser"></p>
+<dl id="quickFacts"></dl>
+<div class="actions">
+<button class="primary" id="factsBtn"><i data-icon="book"></i>Planet details</button>
+<button id="tourBtn"><i data-icon="play"></i><span>Take a tour</span></button>
+</div></section>
+<aside id="tools" aria-label="3D controls">
+<button id="rotate" title="Auto-rotate" aria-label="Auto-rotate" aria-pressed="false"><i data-icon="spin"></i></button>
+<button id="resetPlanet" title="Reset view" aria-label="Reset view"><i data-icon="reset"></i></button>
+<div class="zoomStack"><button id="zoomIn" title="Zoom in" aria-label="Zoom in"><i data-icon="plus"></i></button>
+<button id="zoomOut" title="Zoom out" aria-label="Zoom out"><i data-icon="minus"></i></button></div>
+</aside>
+<div id="hint"><span><i data-icon="drag"></i>Drag to rotate</span><span><i data-icon="scroll"></i>Scroll to zoom</span></div>
+<div id="extras"><button class="glass" id="venusSurface" hidden>See surface</button><button id="earthOpen" class="glass" hidden><i data-icon="map"></i>Explore Earth</button></div>
+<div id="travel" hidden role="status"></div>
+<section id="record" hidden aria-label="Planet details">
+<div class="recordTop"><h2 id="recordTitle"></h2><button id="closeFacts" aria-label="Close planet details"><i data-icon="close"></i></button></div>
+<div id="recordTabs" aria-label="Choose a topic"><button>Overview</button><button>Origins</button><button>Climate</button><button>Orbit now</button></div>
+<div id="reading" tabindex="0"></div>
+</section>
+<section id="orrery" hidden aria-label="Solar system orbits">
+<canvas id="paths"></canvas><div id="bodies"></div>
+<div class="systemStamp"><div class="eyebrow">Orbital model</div><h2>Solar System</h2><p id="simDate"></p></div>
+<div id="timeBar" class="glass"><button id="realTime">Now</button><button id="days">Day / sec</button><button id="months">Month / sec</button><button id="pauseTime" title="Pause time" aria-label="Pause time"><i data-icon="pause"></i></button></div>
+<p class="systemNote">JPL model · Sizes and spacing simplified</p>
+</section>
+<nav id="planetRail" aria-label="Choose a planet"></nav>
+</div>
+<div id="glow"></div>
       <canvas id="earth"></canvas>
       <div id="map"></div>
       <canvas id="flat"></canvas><canvas id="names"></canvas>
@@ -37,7 +72,7 @@
       <div id="loader"><img src="icon.svg" alt="" />Loading Earth…</div>
       <header>
         <div class="signature">
-          <button class="brand" id="brand" title="Return to Earth">
+          <button class="brand" id="brand" title="Orbit home">
             <img src="icon.svg" alt="" />Orbit
           </button>
           <a
@@ -49,7 +84,9 @@
             >by Ahmad Khan</a
           >
         </div>
-        <div id="searchBox">
+        <nav class="viewModes" aria-label="View"><button id="planetMode" aria-pressed="true"><i data-icon="planet"></i>Planets</button><button id="orbitMode" aria-pressed="false"><i data-icon="orbits"></i>Orbits</button><button id="mapMode" aria-pressed="false"><i data-icon="globe"></i>Earth map</button></nav>
+<button id="leaveMap" class="glass"><i data-icon="planet"></i>Planets</button>
+<div id="searchBox">
           <form class="glass" id="finder" role="search" autocomplete="off">
             <i data-icon="search"></i
             ><input
@@ -67,6 +104,7 @@
           <div id="results" class="panel glass" hidden></div>
         </div>
         <div class="end">
+<button id="fullSpace" class="circle glass" title="Full screen" aria-label="Full screen"><i data-icon="expand"></i></button>
           <button id="handBtn" class="primary" title="Hand controls" aria-label="Hand controls">
             <i data-icon="hand"></i><span>Hand controls</span>
           </button>
@@ -127,7 +165,7 @@
           <button id="minus" title="Zoom out" aria-label="Zoom out"><i data-icon="minus"></i></button>
         </div>
       </aside>
-      <div id="credits"><span id="mapCredit"></span><button id="about">Map credits</button></div>
+      <div id="credits"><span id="mapCredit"></span><button id="about">Credits</button></div>
       <div id="notice" role="status" hidden></div>
       <div id="busy" hidden>Loading map…</div>
       <div id="explore" class="panel glass popup" hidden>
@@ -168,7 +206,7 @@
         <p id="gestureHint">One palm to move · Two to zoom</p>
       </section>
     </main>
-    <dialog id="hands" class="glass">
+    <div id="finger" hidden></div><dialog id="hands" class="glass">
       <div class="title">
         <h2>Hand controls</h2>
         <button data-close aria-label="Close"><i data-icon="close"></i></button>
@@ -177,17 +215,19 @@
         <i data-icon="hand"></i>
         <div>
           <b>Move an open palm</b>
-          <p>Once “Move active” appears, move your palm left, right, up or down.</p>
+          <p>Drag the planet or map. Close your fist to pause.</p>
         </div>
       </div>
       <div class="step">
         <i data-icon="zoom"></i>
         <div>
           <b>Show both palms</b>
-          <p>Wait for “Zoom active”. Spread your hands to zoom in, or bring them closer to zoom out.</p>
+          <p>Spread your palms to zoom in. Bring them together to zoom out.</p>
         </div>
       </div>
-      <div class="step">
+      <div class="step"><i data-icon="pointer"></i><div><b>Point to select</b><p>Raise only your index finger. Hold the cursor over a button until its circle fills. Point near the top or bottom of a reading panel to scroll.</p></div></div>
+<div class="step"><i data-icon="swipe"></i><div><b>Swipe with a V sign</b><p>Raise your index and middle fingers together. Move sideways to change planets, then lower them to reset.</p></div></div>
+<div class="step">
         <i data-icon="pause"></i>
         <div>
           <b>Make a fist to pause</b>
@@ -204,15 +244,17 @@
         <h2>Using Orbit</h2>
         <button data-close aria-label="Close"><i data-icon="close"></i></button>
       </div>
-      <div class="row"><b>Rotate or pan</b><span>Drag · Arrow keys</span></div>
+      <p>Choose any of the eight planets, then open Planet details for origins, climate and current orbit estimates. Try the Venus surface layer or Earth’s street map.</p>
+<div class="row"><b>Change planet</b><span>1–8 · Left or right key</span></div>
+<div class="row"><b>Planet details</b><span>D · Escape to close</span></div>
+<div class="row"><b>Rotate or pan</b><span>Drag · Arrow keys on map</span></div>
       <div class="row"><b>Zoom in or out</b><span>Scroll · Pinch · + / −</span></div>
-      <div class="row"><b>Center and zoom</b><span>Double-click or tap twice</span></div>
+      <div class="row"><b>Center the map</b><span>Double-click or tap twice</span></div>
       <div class="row"><b>Tilt or turn</b><span>3D · Right-drag in map view</span></div>
-      <div class="row"><b>Return to space</b><span>Globe button · Home</span></div>
+      <div class="row"><b>Reset the view</b><span>Home</span></div>
       <div class="row"><b>Search</b><span>/ · Name or latitude, longitude</span></div>
       <p>
-        Try Kolkata for streets, or Mount Everest for 3D relief. Select Hand controls to try webcam
-        gestures.
+        Allow the camera once to use hand controls. One open palm moves, two palms zoom, a V swipe changes planets. Point and hold to press a control. Camera access and browser permissions require a manual tap.
       </p>
       <details>
         <summary>How it works · Hinglish</summary>
@@ -231,7 +273,8 @@
         </p>
       </details>
       <details id="sources">
-        <summary>Map credits & coverage</summary>
+        <summary>Science, imagery &amp; credits</summary><p>Planet maps and Saturn’s ring texture by <a href="https://www.solarsystemscope.com/textures/">Solar System Scope</a> (INOVE), <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Illustrative colors, lighting, ring thickness and camera angles. Rotation and tours are accelerated. Only Saturn’s rings are rendered.</p>
+<p>Facts from <a href="https://science.nasa.gov/solar-system/planets/">NASA Science</a> and each profile’s references. Positions use <a href="https://ssd.jpl.nasa.gov/planets/approx_pos.html">JPL’s orbital model</a> for 1800–2050. Weather sources include <a href="https://www.spaceweather.gov/products/solar-wind">NOAA SWPC</a> near Earth and <a href="https://open-meteo.com/">Open-Meteo</a> for the Earth map center on request.</p>
         <p>
           Earth textures adapted from
           <a href="https://www.solarsystemscope.com/textures/">Solar System Scope</a> (CC BY 4.0) and
@@ -262,12 +305,12 @@
         <i data-icon="download"></i><span>Download source code</span>
       </button>
     </dialog>
-    <script src="icons.js"></script>
-    <script src="globe.js"></script>
+    <script src="icons.js?v=3"></script>
+    <script src="globe.js?v=3"></script>
     <script src="relief.js"></script>
     <script src="atlas.js"></script>
-    <script src="tracker.js?v=2"></script>
-    <script src="hands.js?v=2"></script>
-    <script src="app.js?v=2"></script>
+    <script src="tracker.js?v=4"></script>
+    <script src="orbits.js"></script><script src="planet-renderer.js"></script><script src="instruments.js"></script><script src="air-controls.js"></script><script src="hands.js?v=3"></script>
+    <script src="app.js?v=3"></script><script src="solar.js"></script>
   </body>
 </html>
