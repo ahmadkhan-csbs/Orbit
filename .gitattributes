@@ -1,0 +1,9 @@
+* text=auto eol=lf
+*.jpg binary
+*.woff2 binary
+*.wasm binary
+*.bin binary
+vendor/**/*.js linguist-vendored
+vendor/* linguist-vendored
+vendor/** linguist-vendored
+assets/*.json linguist-generated

@@ -1,0 +1,273 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#03060c" />
+    <title>Orbit • Earth Explorer by Ahmad Khan</title>
+    <meta name="author" content="Ahmad Khan" />
+    <meta
+      name="description"
+      content="Explore Earth from orbit to street level with a webcam, mouse or touch. A 3D geography project by Ahmad Khan."
+    />
+    <link rel="author" href="https://github.com/ahmadkhan-csbs" />
+    <link rel="icon" href="icon.svg" />
+    <link rel="preload" as="font" href="assets/manrope.woff2" type="font/woff2" crossorigin />
+    <link rel="preload" as="image" href="assets/surface.jpg" />
+    <link rel="stylesheet" href="vendor/maplibre.css" />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <main aria-label="Interactive Earth">
+      <canvas id="stars"></canvas>
+      <div id="glow"></div>
+      <canvas id="earth"></canvas>
+      <div id="map"></div>
+      <canvas id="flat"></canvas><canvas id="names"></canvas>
+      <div id="shade"></div>
+      <div
+        id="touch"
+        tabindex="0"
+        role="application"
+        aria-label="Earth view. Drag to rotate. Use the scroll wheel or plus and minus to zoom. Press Home for Earth."
+      ></div>
+      <div id="loader"><img src="icon.svg" alt="" />Loading Earth…</div>
+      <header>
+        <div class="signature">
+          <button class="brand" id="brand" title="Return to Earth">
+            <img src="icon.svg" alt="" />Orbit
+          </button>
+          <a
+            class="creator"
+            href="https://github.com/ahmadkhan-csbs"
+            target="_blank"
+            rel="noopener"
+            title="Ahmad Khan on GitHub"
+            >by Ahmad Khan</a
+          >
+        </div>
+        <div id="searchBox">
+          <form class="glass" id="finder" role="search" autocomplete="off">
+            <i data-icon="search"></i
+            ><input
+              type="search"
+              id="query"
+              aria-label="Search places"
+              aria-controls="results"
+              placeholder="Search cities, countries, places"
+              spellcheck="false"
+            /><kbd>/</kbd
+            ><button type="button" id="clear" aria-label="Clear search" hidden>
+              <i data-icon="close"></i>
+            </button>
+          </form>
+          <div id="results" class="panel glass" hidden></div>
+        </div>
+        <div class="end">
+          <button id="handBtn" class="primary" title="Hand controls" aria-label="Hand controls">
+            <i data-icon="hand"></i><span>Hand controls</span>
+          </button>
+          <button
+            class="circle glass"
+            id="helpBtn"
+            aria-label="How to use Orbit"
+            title="Help & source code"
+          >
+            <i data-icon="help"></i>
+          </button>
+        </div>
+      </header>
+      <section id="location" aria-label="Current view">
+        <div class="overline" id="kind">PLANET</div>
+        <h1 id="place">Earth</h1>
+        <div id="coord"><i data-icon="cross"></i><span id="coords"></span></div>
+      </section>
+      <nav id="dock" class="glass" aria-label="Explore Earth">
+        <button id="exploreBtn"><i data-icon="compass"></i>Explore</button>
+        <button id="layersBtn"><i data-icon="layers"></i>Layers</button>
+        <button id="spinBtn" aria-pressed="false"><i data-icon="spin"></i><span>Spin</span></button>
+        <div class="divider"></div>
+        <button id="fsBtn" title="Full screen" aria-label="Full screen">
+          <i data-icon="expand"></i>
+        </button>
+      </nav>
+      <aside id="nav" aria-label="Map controls">
+        <button
+          id="north"
+          class="glass circle"
+          aria-label="Reset north and tilt"
+          title="Reset north and tilt"
+        >
+          <svg viewBox="0 0 42 42" fill="none">
+            <text x="21" y="10" text-anchor="middle" font-size="8.5" font-weight="800" fill="#e3ecfa">
+              N
+            </text>
+            <path d="m21 12-6 14 6-3 6 3z" fill="#ff746e" />
+            <path d="m21 35-6-9 6-3 6 3z" fill="#e8edf5" />
+          </svg>
+        </button>
+        <button class="glass circle" id="home" title="Return to Earth" aria-label="Return to Earth">
+          <i data-icon="globe"></i>
+        </button>
+        <button
+          class="glass circle"
+          id="tilt"
+          title="Toggle 3D terrain"
+          aria-label="Toggle 3D terrain"
+          aria-pressed="false"
+        >
+          3D
+        </button>
+        <div class="glass" id="zoom">
+          <button id="plus" aria-label="Zoom in" title="Zoom in"><i data-icon="plus"></i></button>
+          <div></div>
+          <button id="minus" title="Zoom out" aria-label="Zoom out"><i data-icon="minus"></i></button>
+        </div>
+      </aside>
+      <div id="credits"><span id="mapCredit"></span><button id="about">Map credits</button></div>
+      <div id="notice" role="status" hidden></div>
+      <div id="busy" hidden>Loading map…</div>
+      <div id="explore" class="panel glass popup" hidden>
+        <div class="title">
+          <h2>Explore Earth</h2>
+          <button data-close aria-label="Close places"><i data-icon="close"></i></button>
+        </div>
+        <div id="trips"></div>
+        <div class="small">
+          Imagery © <a href="https://cloudless.eox.at" target="_blank" rel="noopener">EOxCloudless</a> ·
+          Copernicus Sentinel 2025
+        </div>
+      </div>
+      <div id="layers" class="panel glass popup" hidden>
+        <div class="title">
+          <h2>Map layers</h2>
+          <button data-close aria-label="Close layers"><i data-icon="close"></i></button>
+        </div>
+        <div class="mode">
+          <button id="satellite" aria-pressed="true"><i data-icon="satellite"></i>Satellite</button
+          ><button id="streets" aria-pressed="false"><i data-icon="map"></i>Streets</button>
+        </div>
+        <label>Place names & borders<input type="checkbox" id="labels" checked /></label>
+        <label>Clouds in space<input type="checkbox" id="clouds" checked /></label>
+        <label>3D terrain & buildings<input type="checkbox" id="terrain" /></label>
+        <p class="small">
+          Zoom in for streets and buildings. In 3D, right-drag to tilt and turn the map.
+        </p>
+      </div>
+      <section id="preview" class="glass" hidden>
+        <div class="video"><video playsinline muted autoplay></video><canvas id="bones"></canvas></div>
+        <div>
+          <b id="gesture">Looking for hands</b
+          ><button id="stop" aria-label="Stop camera" title="Stop camera">
+            <i data-icon="close"></i>
+          </button>
+        </div>
+        <p id="gestureHint">One palm to move · Two to zoom</p>
+      </section>
+    </main>
+    <dialog id="hands" class="glass">
+      <div class="title">
+        <h2>Hand controls</h2>
+        <button data-close aria-label="Close"><i data-icon="close"></i></button>
+      </div>
+      <div class="step">
+        <i data-icon="hand"></i>
+        <div>
+          <b>Move an open palm</b>
+          <p>Once “Move active” appears, move your palm left, right, up or down.</p>
+        </div>
+      </div>
+      <div class="step">
+        <i data-icon="zoom"></i>
+        <div>
+          <b>Show both palms</b>
+          <p>Wait for “Zoom active”. Spread your hands to zoom in, or bring them closer to zoom out.</p>
+        </div>
+      </div>
+      <div class="step">
+        <i data-icon="pause"></i>
+        <div>
+          <b>Make a fist to pause</b>
+          <p>Reposition your hands, then open them to keep going.</p>
+        </div>
+      </div>
+      <p id="camNote">
+        Camera frames stay on this device. Stop the camera anytime with the × on the preview.
+      </p>
+      <button id="start" class="primary"><i data-icon="cam"></i><span>Enable camera</span></button>
+    </dialog>
+    <dialog id="help" class="glass">
+      <div class="title">
+        <h2>Using Orbit</h2>
+        <button data-close aria-label="Close"><i data-icon="close"></i></button>
+      </div>
+      <div class="row"><b>Rotate or pan</b><span>Drag · Arrow keys</span></div>
+      <div class="row"><b>Zoom in or out</b><span>Scroll · Pinch · + / −</span></div>
+      <div class="row"><b>Center and zoom</b><span>Double-click or tap twice</span></div>
+      <div class="row"><b>Tilt or turn</b><span>3D · Right-drag in map view</span></div>
+      <div class="row"><b>Return to space</b><span>Globe button · Home</span></div>
+      <div class="row"><b>Search</b><span>/ · Name or latitude, longitude</span></div>
+      <p>
+        Try Kolkata for streets, or Mount Everest for 3D relief. Select Hand controls to try webcam
+        gestures.
+      </p>
+      <details>
+        <summary>How it works · Hinglish</summary>
+        <p>
+          Space mein WebGL sphere par Earth ki photos, clouds aur night lights render hoti hain. Zoom
+          karte hi MapLibre usi location ke satellite tiles, labels aur roads load karta hai. 3D mein
+          height data se pahad bante hain.
+        </p>
+        <p>
+          MediaPipe har haath ke 21 points track karta hai. Ek hatheli ki movement se globe ghoomta hai.
+          Do hatheliyon ka distance badalne se zoom hota hai.
+        </p>
+        <p>
+          ZIP extract karo. Folder ko VS Code mein kholo aur Live Server se index.html chalao. Detailed
+          instructions GUIDE-HI.md mein hain.
+        </p>
+      </details>
+      <details id="sources">
+        <summary>Map credits & coverage</summary>
+        <p>
+          Earth textures adapted from
+          <a href="https://www.solarsystemscope.com/textures/">Solar System Scope</a> (CC BY 4.0) and
+          NASA Blue Marble via three-globe. Lighting and clouds are illustrative.
+        </p>
+        <p>
+          <a href="https://cloudless.eox.at">EOxCloudless</a> by EOX IT Services GmbH (Contains modified
+          Copernicus Sentinel data 2025) ·
+          <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a>. For personal,
+          noncommercial exploration. Images are mosaics, not a live feed.
+        </p>
+        <p>
+          <a href="https://openfreemap.org/">OpenFreeMap</a> ·
+          <a href="https://openmaptiles.org/">OpenMapTiles</a> · ©
+          <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> · ©
+          <a href="https://mapterhorn.com/attribution">Mapterhorn</a>. Local search uses
+          <a href="https://www.geonames.org/">GeoNames</a> (CC BY 4.0) and Natural Earth. Borders are
+          approximate. Buildings and coverage vary by location. Height may be estimated.
+        </p>
+        <p>
+          Orbit by
+          <a href="https://github.com/ahmadkhan-csbs/Orbit" target="_blank" rel="noopener">Ahmad Khan</a
+          >. Built with MapLibre GL JS and MediaPipe. Searches run locally. Map providers receive
+          requests for the area in view.
+        </p>
+      </details>
+      <button id="download" class="primary">
+        <i data-icon="download"></i><span>Download source code</span>
+      </button>
+    </dialog>
+    <script src="icons.js"></script>
+    <script src="globe.js"></script>
+    <script src="relief.js"></script>
+    <script src="atlas.js"></script>
+    <script src="tracker.js?v=2"></script>
+    <script src="hands.js?v=2"></script>
+    <script src="app.js?v=2"></script>
+  </body>
+</html>
