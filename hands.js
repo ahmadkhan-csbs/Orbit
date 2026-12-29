@@ -157,6 +157,15 @@ async function startHands() {
       return;
     }
     stream = live;
+    for (const track of live.getVideoTracks()) {
+      track.addEventListener("ended", () => {
+        if (token !== cameraRun || stream !== live) return;
+        stopHands();
+        const message = "Camera disconnected. Reconnect it and enable hand controls again.";
+        $("camNote").textContent = message;
+        notify(message);
+      }, { once: true });
+    }
     video.srcObject = live;
     await video.play();
     if (token !== cameraRun) return;
