@@ -587,7 +587,10 @@ $("finder").onsubmit = (e) => {
 $("query").onkeydown = (e) => {
   if (["ArrowDown", "ArrowUp"].includes(e.key) && matches.length) {
     e.preventDefault();
-    pos = (pos + (e.key === "ArrowDown" ? 1 : -1) + matches.length) % matches.length;
+    if ($("results").hidden) search();
+    if (!matches.length) return;
+    const step = e.key === "ArrowDown" ? 1 : -1;
+    pos = pos < 0 ? (step === 1 ? 0 : matches.length - 1) : (pos + step + matches.length) % matches.length;
     [...$("results").querySelectorAll("button")].forEach((b, i) => {
       b.classList.toggle("sel", i === pos);
       if (i === pos) b.scrollIntoView({ block: "nearest" });
