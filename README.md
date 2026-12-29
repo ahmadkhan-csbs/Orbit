@@ -6,6 +6,8 @@ Created by [Ahmad Khan](https://github.com/ahmadkhan-csbs).
 
 Rotate Saturn until its rings pass edge-on, look beneath Venus’s clouds and fly down to a city on Earth. Orbit runs in the browser with an optional webcam, a mouse, a keyboard or a touchscreen.
 
+[![Saturn with its rings and the eight-planet navigation tray](docs/preview.jpg)](https://orbit-lake-nu.vercel.app/)
+
 ## Try it
 
 1. Pick a planet or press 1–8. **Planet details** covers formation, the interior, atmosphere, climate, moons, water, possible life and exploration. Try [Mars](https://orbit-lake-nu.vercel.app/#mars) or [Venus](https://orbit-lake-nu.vercel.app/#venus).
