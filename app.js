@@ -749,17 +749,35 @@ $("download").onclick = async () => {
     s = b.querySelector("span");
   b.disabled = true;
   s.textContent = "Preparing project…";
+  const controller = new AbortController();
+  const { signal } = controller;
+  const timeout = setTimeout(() => controller.abort(), 180000);
   try {
-    if (!window.fflate) await script("vendor/fflate.js");
-    const files = await (await fetch("files.json")).json(),
-      src = {};
-    await Promise.all(
-      files.map(async (path) => {
-        let r = await fetch(path);
-        if (!r.ok) throw Error(path);
-        src["Orbit/" + path] = new Uint8Array(await r.arrayBuffer());
-      }),
-    );
+    if (!window.fflate) {
+      await Promise.race([
+        script("vendor/fflate.js"),
+        new Promise((_, reject) => {
+          signal.addEventListener("abort", () => reject(Error("Script timed out")), { once: true });
+        }),
+      ]);
+    }
+    const manifest = await fetch("files.json", { signal });
+    if (!manifest.ok) throw Error("Manifest unavailable");
+    const files = await manifest.json();
+    if (!Array.isArray(files) || !files.length || files.some(path => typeof path !== "string" || !path))
+      throw Error("Invalid file list");
+    const src = {};
+    let next = 0;
+    async function worker() {
+      while (next < files.length && !signal.aborted) {
+        const path = files[next++];
+        const response = await fetch(path, { signal });
+        if (!response.ok) throw Error(path);
+        src["Orbit/" + path] = new Uint8Array(await response.arrayBuffer());
+      }
+    }
+    await Promise.all(Array.from({ length: Math.min(6, files.length) }, worker));
+    if (signal.aborted) throw Error("Download timed out");
     const link = document.createElement("a");
     link.href = URL.createObjectURL(
       new Blob([fflate.zipSync(src, { level: 0 })], { type: "application/zip" }),
@@ -769,8 +787,10 @@ $("download").onclick = async () => {
     setTimeout(() => URL.revokeObjectURL(link.href), 40000);
     s.textContent = "Download source code";
   } catch (e) {
+    controller.abort();
     s.textContent = "Download failed · Retry";
   } finally {
+    clearTimeout(timeout);
     b.disabled = false;
   }
 };
