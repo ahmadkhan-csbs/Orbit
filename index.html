@@ -93,6 +93,9 @@
               type="search"
               id="query"
               aria-label="Search places"
+              role="combobox"
+              aria-autocomplete="list"
+              aria-expanded="false"
               aria-controls="results"
               placeholder="Search cities, countries, places"
               spellcheck="false"
@@ -101,7 +104,7 @@
               <i data-icon="close"></i>
             </button>
           </form>
-          <div id="results" class="panel glass" hidden></div>
+          <div id="results" role="listbox" aria-label="Destinations" class="panel glass" hidden></div>
         </div>
         <div class="end">
 <button id="fullSpace" class="circle glass" title="Full screen" aria-label="Full screen"><i data-icon="expand"></i></button>
