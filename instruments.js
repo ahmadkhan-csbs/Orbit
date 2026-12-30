@@ -12,6 +12,7 @@ const records = (() => {
     windResult = null,
     inFlight,
     weatherTimer,
+    weatherOverdue = false,
     airRequest;
   const utc = (ms) => new Date(ms).toISOString().replace("T", " ").slice(0, 16) + " UTC";
   const unit = (value) => value.toLocaleString("en-US", { maximumFractionDigits: 0 }) + " km";
@@ -92,7 +93,11 @@ const records = (() => {
     el.textContent =
       (Date.now() - stamp > 1800000 ? "Last reading · " : "") + speed + " km/s · " + utc(stamp);
   }
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden && weatherOverdue && !panel.hidden) earthWeather();
+  });
   function earthWeather() {
+    weatherOverdue = false;
     clearTimeout(weatherTimer);
     airRequest?.abort();
     const x = state.x.toFixed(2),
@@ -130,7 +135,9 @@ const records = (() => {
           c.cloud_cover +
           "%";
         weatherTimer = setTimeout(() => {
-          if (!document.hidden && area.isConnected) earthWeather();
+          if (!area.isConnected) return;
+          if (document.hidden) weatherOverdue = true;
+          else earthWeather();
         }, 900000);
       })
       .catch(() => {
@@ -140,6 +147,7 @@ const records = (() => {
       .finally(() => clearTimeout(timeout));
   }
   function stop() {
+    weatherOverdue = false;
     clearInterval(tick);
     clearTimeout(weatherTimer);
     airRequest?.abort();
