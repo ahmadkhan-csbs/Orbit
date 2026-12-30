@@ -77,6 +77,8 @@ function notify(msg, time = 3100) {
   noticeTimer = setTimeout(() => ($("notice").hidden = true), time);
 }
 function closeMenus() {
+  $("query").setAttribute("aria-expanded", "false");
+  $("query").removeAttribute("aria-activedescendant");
   for (let id of ["layers", "explore", "results"]) $(id).hidden = true;
   for (let id of ["layersBtn", "exploreBtn"]) $(id).classList.remove("current");
 }
@@ -517,9 +519,11 @@ function search() {
   const box = $("results");
   box.replaceChildren();
   box.hidden = false;
+  input.setAttribute("aria-expanded", "true");
   pos = -1;
   let title = document.createElement("p");
   title.textContent = q ? "Search results" : "Popular destinations";
+  title.setAttribute("role", "presentation");
   box.append(title);
   if (!parts.length) matches = [trips[0], trips[1], popular[0], popular[1], trips[2], trips[3]];
   else if (
@@ -561,10 +565,14 @@ function search() {
   }
   if (!matches.length)
     title.textContent = "Try a city, region, country or coordinates like 22.57, 88.36.";
-  for (const a of matches) {
+  for (const [i, a] of matches.entries()) {
     let b = document.createElement("button"),
       s = document.createElement("span"),
       l = document.createElement("small");
+    b.id = "destination-" + i;
+    b.setAttribute("role", "option");
+    b.setAttribute("aria-selected", "false");
+    b.tabIndex = -1;
     b.innerHTML = icon("pin");
     s.textContent = a[0];
     l.textContent = a[1];
@@ -593,6 +601,8 @@ $("query").onkeydown = (e) => {
     pos = pos < 0 ? (step === 1 ? 0 : matches.length - 1) : (pos + step + matches.length) % matches.length;
     [...$("results").querySelectorAll("button")].forEach((b, i) => {
       b.classList.toggle("sel", i === pos);
+      b.setAttribute("aria-selected", String(i === pos));
+      if (i === pos) e.target.setAttribute("aria-activedescendant", b.id);
       if (i === pos) b.scrollIntoView({ block: "nearest" });
     });
   }
