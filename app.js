@@ -537,16 +537,19 @@ function search() {
     let hits = [],
       seen = new Set();
     for (let [a, n, c] of index) {
-      const term = aliases[q] || q;
-      if (!n.includes(parts[0]) && n !== term && !(a[7] && a[7].toLowerCase() === q)) continue;
-      if (n !== term && parts.length > 1 && !parts.every((p) => n.includes(p) || c.includes(p)))
-        continue;
+      const term = Object.hasOwn(aliases, q) ? aliases[q] : q;
+      const codeMatch = a[7]?.toLowerCase() === q;
+      if (n !== term && !codeMatch) {
+        const inName = (word) => n.includes(word) || (Object.hasOwn(aliases, word) && n.includes(aliases[word]));
+        const inRegion = (word) => c.includes(word) || (Object.hasOwn(aliases, word) && c.includes(aliases[word]));
+        if (!parts.some(inName) || !parts.every(word => inName(word) || inRegion(word))) continue;
+      }
       let score =
         n === term
           ? 0
           : n === q
             ? 1
-            : a[7]?.toLowerCase() === q
+            : codeMatch
               ? 2
               : n.startsWith(q)
                 ? 3
