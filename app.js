@@ -502,6 +502,21 @@ touch.addEventListener(
 );
 let matches = [],
   pos = -1;
+function parseCoordinates(query) {
+  // Accept both signed decimal pairs and the rounded readout from fixed().
+  const display = /^(\d+(?:\.\d+)?)°\s*([ns])(?:\s*,\s*|\s+)(\d+(?:\.\d+)?)°\s*([ew])$/i.exec(query);
+  let lat, lon;
+  if (display) {
+    lat = Number(display[1]) * (display[2].toLowerCase() === "s" ? -1 : 1);
+    lon = Number(display[3]) * (display[4].toLowerCase() === "w" ? -1 : 1);
+  } else {
+    const parts = query.replace(/−/g, "-").split(/[\s,]+/);
+    if (parts.length !== 2 || !parts.every(part => /^[+-]?(?:\d+\.?\d*|\.\d+)$/.test(part))) return null;
+    [lat, lon] = parts.map(Number);
+  }
+  if (Math.abs(lat) > 84 || Math.abs(lon) > 180) return null;
+  return ["Coordinates", query, lon, lat, 15];
+}
 function search() {
   closeMenus();
   const input = $("query"),
@@ -525,14 +540,9 @@ function search() {
   title.textContent = q ? "Search results" : "Popular destinations";
   title.setAttribute("role", "presentation");
   box.append(title);
+  const coordinates = parseCoordinates(q);
   if (!parts.length) matches = [trips[0], trips[1], popular[0], popular[1], trips[2], trips[3]];
-  else if (
-    parts.length === 2 &&
-    parts.every((n) => Number.isFinite(+n)) &&
-    Math.abs(+parts[0]) <= 84 &&
-    Math.abs(+parts[1]) <= 180
-  )
-    matches = [["Coordinates", q, +parts[1], +parts[0], 15]];
+  else if (coordinates) matches = [coordinates];
   else {
     let hits = [],
       seen = new Set();

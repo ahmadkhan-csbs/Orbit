@@ -26,7 +26,7 @@ Rotate Saturn until its rings pass edge-on, look beneath Venus’s clouds and fl
 | Pause | Close a hand into a fist | Release the map |
 | Stop tracking | Use × in the camera preview | Select **Stop camera** |
 
-Press **/** to search more than 34,000 cities, countries, regions and selected landmarks. Coordinates work in latitude, longitude order. Try `22.5726, 88.3639`.
+Press **/** to search more than 34,000 cities, countries, regions and selected landmarks. Coordinates work in latitude, longitude order. Try `22.5726, 88.3639` or paste the map readout, such as `33.8700° S  151.2000° E`. The Earth map supports latitudes from 84° S to 84° N and longitudes up to 180° east or west.
 
 ## Run locally
 
