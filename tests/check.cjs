@@ -305,3 +305,51 @@ function checkZoom() {
   console.log("PASS full-resolution zoom, hybrid streets and relief shading");
 }
 checkZoom();
+
+function checkCoordinateSearch() {
+  const source = read("app.js").toString();
+  const slice = (start, end) => {
+    const from = source.indexOf(start);
+    const to = source.indexOf(end, from);
+    assert(from >= 0 && to > from);
+    return source.slice(from, to);
+  };
+  function node() {
+    return { replaceChildren() {}, append() {}, setAttribute() {} };
+  }
+  const input = node();
+  const searchFor = vm.runInNewContext(
+    slice("const trips =", "const reduced =") +
+    "let index, gazetteer = []; const state = {z: 15};" +
+    slice("const norm =", "function loadMapData") +
+    slice("function fixed(", "function project(") +
+    slice("let matches =", '$("query").onfocus') +
+    `(value) => {
+        $("query").value = Array.isArray(value)
+          ? fixed(value[0], "N", "S") + "  " + fixed(value[1], "E", "W")
+          : value;
+        search();
+        return matches[0];
+    }`,
+    { $: id => id === "query" ? input : node(), document: {createElement: node},
+      closeMenus() {}, icon() {} },
+  );
+  for (const lat of [22.5726, -33.87]) {
+    for (const lon of [88.3639, -73.985]) {
+      const result = searchFor([lat, lon]);
+      assert.equal(result?.[0], "Coordinates");
+      assert.equal(result[2], lon);
+      assert.equal(result[3], lat);
+    }
+  }
+  assert.equal(searchFor("−33.87, 151.2")[3], -33.87);
+  assert.equal(searchFor("22.57, 88.36")[2], 88.36);
+  assert.equal(searchFor("0 0")[3], 0);
+  assert.equal(searchFor("84° S, 180° W")[2], -180);
+  for (const value of ["85° S 10° E","1° N 181° W","10° E 20° N","-10° S 20° W"]) {
+    assert.notEqual(searchFor(value)?.[0], "Coordinates");
+  }
+  assert.equal(searchFor("Calcutta")[0], "Kolkata");
+  console.log("PASS map coordinate round trips, limits and place aliases");
+}
+checkCoordinateSearch();
