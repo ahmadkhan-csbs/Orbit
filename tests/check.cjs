@@ -353,3 +353,42 @@ function checkCoordinateSearch() {
   console.log("PASS map coordinate round trips, limits and place aliases");
 }
 checkCoordinateSearch();
+
+function checkMapPanels() {
+  const source = read("app.js").toString();
+  const html = read("index.html").toString();
+  const document = { activeElement: null };
+  const elements = {};
+  const $ = id => elements[id] ??= {
+    classList: { add() {}, remove() {} },
+    setAttribute(key, value) { this[key] = value; },
+    removeAttribute(key) { delete this[key]; },
+    focus() { document.activeElement = this; },
+    contains(target) { return target === $(id + "-close"); },
+    querySelector() { return $(id + "-close"); },
+  };
+  const { popup, closeMenus } = vm.runInNewContext(
+    source.slice(source.indexOf("function closeMenus()"), source.indexOf("function setSpin(")) +
+      "({ popup, closeMenus })",
+    { $, document },
+  );
+  closeMenus();
+  for (const id of ["layers", "explore"]) {
+    const trigger = $(id + "Btn");
+    assert(html.includes(`id="${id}Btn" aria-controls="${id}" aria-expanded="false"`));
+    trigger.focus();
+    popup(id, true);
+    assert.equal(trigger["aria-expanded"], "true");
+    assert.equal(document.activeElement, $(id + "-close"));
+    closeMenus();
+    assert($(id).hidden);
+    assert.equal(trigger["aria-expanded"], "false");
+    assert.equal(document.activeElement, trigger);
+    popup(id, false);
+    $("query").focus();
+    closeMenus();
+    assert.equal(document.activeElement, $("query"));
+  }
+  console.log("PASS keyboard focus and expanded state for map panels");
+}
+checkMapPanels();
