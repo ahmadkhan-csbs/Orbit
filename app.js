@@ -79,15 +79,25 @@ function notify(msg, time = 3100) {
 function closeMenus() {
   $("query").setAttribute("aria-expanded", "false");
   $("query").removeAttribute("aria-activedescendant");
-  for (let id of ["layers", "explore", "results"]) $(id).hidden = true;
-  for (let id of ["layersBtn", "exploreBtn"]) $(id).classList.remove("current");
+  $("results").hidden = true;
+  for (const id of ["layers", "explore"]) {
+    const panel = $(id);
+    const trigger = $(id + "Btn");
+    const restore = panel.contains(document.activeElement);
+    panel.hidden = true;
+    trigger.classList.remove("current");
+    trigger.setAttribute("aria-expanded", "false");
+    if (restore) trigger.focus({ preventScroll: true });
+  }
 }
-function popup(name) {
+function popup(name, keyboard) {
   const closed = $(name).hidden;
   closeMenus();
   if (closed) {
     $(name).hidden = false;
     $(name + "Btn").classList.add("current");
+    $(name + "Btn").setAttribute("aria-expanded", "true");
+    if (keyboard) $(name).querySelector("[data-close]").focus({ preventScroll: true });
   }
 }
 function setSpin(v) {
@@ -665,7 +675,7 @@ for (let a of trips) {
   el.onclick = () => choose(a);
   $("trips").append(el);
 }
-for (const id of ["explore", "layers"]) $(id + "Btn").onclick = () => popup(id);
+for (const id of ["explore", "layers"]) $(id + "Btn").onclick = (event) => popup(id, event.detail === 0);
 for (const el of document.querySelectorAll("[data-close]"))
   el.onclick = () => {
     closeMenus();
