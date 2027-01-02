@@ -616,6 +616,13 @@ $("finder").onsubmit = (e) => {
   if (matches.length) choose(matches[Math.max(0, pos)]);
 };
 $("query").onkeydown = (e) => {
+  if (e.isComposing || e.defaultPrevented) return;
+  if (e.key === "Escape" && !$("results").hidden) {
+    // Dismiss the suggestions before the native search field clears the text.
+    e.preventDefault();
+    closeMenus();
+    return;
+  }
   if (["ArrowDown", "ArrowUp"].includes(e.key) && matches.length) {
     e.preventDefault();
     if ($("results").hidden) search();
@@ -635,11 +642,14 @@ $("clear").onclick = () => {
   $("query").focus();
   search();
 };
+document.addEventListener("focusin", (e) => {
+  if (!$("results").hidden && !$("searchBox").contains(e.target)) closeMenus();
+});
 document.addEventListener("pointerdown", (e) => {
   if (!e.target.closest("#searchBox,.popup,#dock")) closeMenus();
 });
 document.addEventListener("keydown", (e) => {
-  if (document.body.dataset.view !== "map") return;
+  if (document.body.dataset.view !== "map" || e.defaultPrevented || e.isComposing) return;
   if (document.querySelector("dialog[open]")) return;
   if (e.key === "Escape") {
     closeMenus();
