@@ -392,3 +392,47 @@ function checkMapPanels() {
   console.log("PASS keyboard focus and expanded state for map panels");
 }
 checkMapPanels();
+
+function checkSearchDismissal() {
+  const source = read("app.js").toString();
+  const handlers = {};
+  const input = { value: "Tokyo", blur() { assert.fail("Search lost focus"); } };
+  const results = { hidden: false };
+  const elements = {
+    query: input, results, clear: {},
+    searchBox: { contains: target => target === input || target === elements.clear },
+  };
+  const document = {
+    body: { dataset: { view: "map" } },
+    addEventListener(type, fn) { handlers[type] = fn; },
+    querySelector() { return null; },
+  };
+  const start = source.indexOf('$("query").onkeydown');
+  const end = source.indexOf("for (let a of trips)", start);
+  assert(start >= 0 && end > start);
+  vm.runInNewContext(source.slice(start, end), {
+    $: id => elements[id], document, matches: [{}],
+    closeMenus() { results.hidden = true; },
+  });
+  const escape = {
+    key: "Escape", target: input,
+    preventDefault() { this.defaultPrevented = true; },
+  };
+  for (const key of ["ArrowDown", "ArrowUp", "Escape"]) {
+    const composing = { ...escape, key, isComposing: true };
+    input.onkeydown(composing);
+    handlers.keydown(composing);
+    assert(!composing.defaultPrevented && !results.hidden);
+  }
+  input.onkeydown(escape);
+  handlers.keydown(escape);
+  assert(escape.defaultPrevented && results.hidden);
+  assert.equal(input.value, "Tokyo");
+  results.hidden = false;
+  handlers.focusin({ target: elements.clear });
+  assert(!results.hidden);
+  handlers.focusin({ target: {} });
+  assert(results.hidden);
+  console.log("PASS search dismissal, keyboard focus and input composition");
+}
+checkSearchDismissal();
